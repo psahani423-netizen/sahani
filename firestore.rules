@@ -1,0 +1,389 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNonNegNumber(v) {
+      return (v is int || v is float) && v >= 0 && v <= 1000000000;
+    }
+
+    function isPositiveNumber(v) {
+      return (v is int || v is float) && v > 0 && v <= 1000000000;
+    }
+
+    function isValidIsoDate(s) {
+      return s is string && s.size() == 10 && s.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidWorkStatus(s) {
+      return s is string && s in ['CONFIRMED', 'HOLD', 'CANCELLED'];
+    }
+
+    // --- Entity Validation Helpers ---
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+             data.phoneNumber is string && data.phoneNumber.size() >= 7 && data.phoneNumber.size() <= 20 &&
+             data.recoveryEmail is string && data.recoveryEmail.size() >= 5 && data.recoveryEmail.size() <= 160 &&
+             data.pinSalt is string && data.pinSalt.size() >= 16 && data.pinSalt.size() <= 128 &&
+             data.pinHash is string && data.pinHash.size() >= 32 && data.pinHash.size() <= 128 &&
+             data.pinLength is int && (data.pinLength == 4 || data.pinLength == 6) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBusiness(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.type is string && data.type in ['INTERIOR', 'PARLOUR', 'CUSTOM'] &&
+             data.address is string && data.address.size() <= 300 &&
+             data.phone is string && data.phone.size() <= 25 &&
+             data.email is string && data.email.size() <= 160 &&
+             data.tagline is string && data.tagline.size() <= 160 &&
+             data.preset is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidClientRecord(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.businessId) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 25 &&
+             (!('workType' in data) || (data.workType is string && data.workType.size() <= 100)) &&
+             data.workDescription is string && data.workDescription.size() <= 400 &&
+             isValidIsoDate(data.workDate) &&
+             isNonNegNumber(data.totalAmount) &&
+             (!('extraAmount' in data) || isNonNegNumber(data.extraAmount)) &&
+             (!('extraItemsSummary' in data) || (data.extraItemsSummary is string && data.extraItemsSummary.size() <= 600)) &&
+             isNonNegNumber(data.receivedAmount) &&
+             (!('status' in data) || isValidWorkStatus(data.status)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVendorRecord(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.businessId) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 25 &&
+             data.specialty is string && data.specialty.size() <= 120 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVendorProject(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.businessId) &&
+             isValidId(data.vendorId) &&
+             data.vendorName is string && data.vendorName.size() >= 1 && data.vendorName.size() <= 120 &&
+             data.vendorPhone is string && data.vendorPhone.size() >= 7 && data.vendorPhone.size() <= 25 &&
+             data.clientId is string && data.clientId.size() <= 128 &&
+             data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120 &&
+             (!('workType' in data) || (data.workType is string && data.workType.size() <= 100)) &&
+             data.workNote is string && data.workNote.size() <= 400 &&
+             isValidIsoDate(data.assignedDate) &&
+             isNonNegNumber(data.assignedValue) &&
+             isNonNegNumber(data.paidAmount) &&
+             (!('status' in data) || isValidWorkStatus(data.status)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPaymentRecord(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.businessId) &&
+             data.direction is string && data.direction in ['INCOMING', 'OUTGOING'] &&
+             data.partyType is string && data.partyType in ['CLIENT', 'VENDOR', 'BOOKING', 'APPOINTMENT', 'STUDENT', 'STAFF', 'EXPENSE'] &&
+             data.partyId is string && data.partyId.size() <= 128 &&
+             data.partyName is string && data.partyName.size() >= 1 && data.partyName.size() <= 120 &&
+             data.projectRef is string && data.projectRef.size() <= 200 &&
+             isValidIsoDate(data.paymentDate) &&
+             isPositiveNumber(data.amount) &&
+             data.paymentMode is string && data.paymentMode in ['CASH', 'UPI', 'BANK'] &&
+             data.notes is string && data.notes.size() <= 400 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidParlourBooking(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.businessId) &&
+             data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120 &&
+             data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 25 &&
+             (!('serviceType' in data) || (data.serviceType is string && data.serviceType.size() <= 100)) &&
+             data['service'] is string && data['service'].size() >= 1 && data['service'].size() <= 200 &&
+             isValidIsoDate(data.bookingDate) &&
+             isNonNegNumber(data.totalAmount) &&
+             (!('extraAmount' in data) || isNonNegNumber(data.extraAmount)) &&
+             (!('extraItemsSummary' in data) || (data.extraItemsSummary is string && data.extraItemsSummary.size() <= 600)) &&
+             isNonNegNumber(data.paidAmount) &&
+             (!('status' in data) || isValidWorkStatus(data.status)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidParlourAppointment(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.businessId) &&
+             data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120 &&
+             data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 25 &&
+             data.serviceType is string && data.serviceType.size() <= 100 &&
+             data['service'] is string && data['service'].size() >= 1 && data['service'].size() <= 200 &&
+             isValidIsoDate(data.appointmentDate) &&
+             data.appointmentDay is string && data.appointmentDay.size() >= 1 && data.appointmentDay.size() <= 24 &&
+             data.timeSlot is string && data.timeSlot.size() >= 1 && data.timeSlot.size() <= 40 &&
+             isNonNegNumber(data.totalAmount) &&
+             isNonNegNumber(data.extraAmount) &&
+             data.extraItemsSummary is string && data.extraItemsSummary.size() <= 600 &&
+             isNonNegNumber(data.paidAmount) &&
+             isValidWorkStatus(data.status) &&
+             data.notes is string && data.notes.size() <= 400 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidParlourStudent(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.businessId) &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120 &&
+             data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 25 &&
+             (!('courseType' in data) || (data.courseType is string && data.courseType.size() <= 100)) &&
+             data.course is string && data.course.size() >= 1 && data.course.size() <= 200 &&
+             isValidIsoDate(data.enrollmentDate) &&
+             isNonNegNumber(data.totalFee) &&
+             (!('extraAmount' in data) || isNonNegNumber(data.extraAmount)) &&
+             (!('extraItemsSummary' in data) || (data.extraItemsSummary is string && data.extraItemsSummary.size() <= 600)) &&
+             isNonNegNumber(data.paidAmount) &&
+             (!('status' in data) || isValidWorkStatus(data.status)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- User Profile Document ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'phoneNumber', 'recoveryEmail', 'pinSalt', 'pinHash', 'pinLength', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'phoneNumber', 'recoveryEmail', 'pinSalt', 'pinHash', 'pinLength', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['phoneNumber', 'recoveryEmail', 'pinSalt', 'pinHash', 'pinLength', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- Businesses Subcollection ---
+      match /businesses/{businessId} {
+        allow get: if isOwner(userId) && isValidId(businessId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(businessId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'type', 'address', 'phone', 'email', 'tagline', 'preset', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'type', 'address', 'phone', 'email', 'tagline', 'preset', 'createdAt', 'updatedAt']) &&
+                         isValidBusiness(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(businessId) &&
+                         isValidBusiness(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'address', 'phone', 'email', 'tagline', 'preset', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(businessId);
+      }
+
+      // --- Clients Subcollection ---
+      match /clients/{clientId} {
+        allow get: if isOwner(userId) && isValidId(clientId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(clientId) &&
+                         incoming().keys().hasAll(['userId', 'businessId', 'name', 'phone', 'workType', 'workDescription', 'workDate', 'totalAmount', 'extraAmount', 'extraItemsSummary', 'receivedAmount', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'businessId', 'name', 'phone', 'workType', 'workDescription', 'workDate', 'totalAmount', 'extraAmount', 'extraItemsSummary', 'receivedAmount', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidClientRecord(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(clientId) &&
+                         isValidClientRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().businessId == existing().businessId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'workType', 'workDescription', 'workDate', 'totalAmount', 'extraAmount', 'extraItemsSummary', 'receivedAmount', 'status', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(clientId);
+      }
+
+      // --- Vendors Subcollection ---
+      match /vendors/{vendorId} {
+        allow get: if isOwner(userId) && isValidId(vendorId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(vendorId) &&
+                         incoming().keys().hasAll(['userId', 'businessId', 'name', 'phone', 'specialty', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'businessId', 'name', 'phone', 'specialty', 'createdAt', 'updatedAt']) &&
+                         isValidVendorRecord(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(vendorId) &&
+                         isValidVendorRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().businessId == existing().businessId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'specialty', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(vendorId);
+      }
+
+      // --- Vendor Projects Subcollection ---
+      match /vendor_projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         incoming().keys().hasAll(['userId', 'businessId', 'vendorId', 'vendorName', 'vendorPhone', 'clientId', 'clientName', 'workType', 'workNote', 'assignedDate', 'assignedValue', 'paidAmount', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'businessId', 'vendorId', 'vendorName', 'vendorPhone', 'clientId', 'clientName', 'workType', 'workNote', 'assignedDate', 'assignedValue', 'paidAmount', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidVendorProject(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         isValidVendorProject(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().businessId == existing().businessId &&
+                         incoming().vendorId == existing().vendorId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['vendorName', 'vendorPhone', 'clientId', 'clientName', 'workType', 'workNote', 'assignedDate', 'assignedValue', 'paidAmount', 'status', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(projectId);
+      }
+
+      // --- Unified Payments Ledger Subcollection ---
+      match /payments/{paymentId} {
+        allow get: if isOwner(userId) && isValidId(paymentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(paymentId) &&
+                         incoming().keys().hasAll(['userId', 'businessId', 'direction', 'partyType', 'partyId', 'partyName', 'projectRef', 'paymentDate', 'amount', 'paymentMode', 'notes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'businessId', 'direction', 'partyType', 'partyId', 'partyName', 'projectRef', 'paymentDate', 'amount', 'paymentMode', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidPaymentRecord(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(paymentId) &&
+                         isValidPaymentRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().businessId == existing().businessId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['direction', 'partyType', 'partyId', 'partyName', 'projectRef', 'paymentDate', 'amount', 'paymentMode', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(paymentId);
+      }
+
+      // --- Beauty Parlour Bookings Subcollection ---
+      match /parlour_bookings/{bookingId} {
+        allow get: if isOwner(userId) && isValidId(bookingId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(bookingId) &&
+                         incoming().keys().hasAll(['userId', 'businessId', 'clientName', 'phone', 'serviceType', 'service', 'bookingDate', 'totalAmount', 'extraAmount', 'extraItemsSummary', 'paidAmount', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'businessId', 'clientName', 'phone', 'serviceType', 'service', 'bookingDate', 'totalAmount', 'extraAmount', 'extraItemsSummary', 'paidAmount', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidParlourBooking(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(bookingId) &&
+                         isValidParlourBooking(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().businessId == existing().businessId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['clientName', 'phone', 'serviceType', 'service', 'bookingDate', 'totalAmount', 'extraAmount', 'extraItemsSummary', 'paidAmount', 'status', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(bookingId);
+      }
+
+      // --- Beauty Parlour Appointments Subcollection ---
+      match /parlour_appointments/{appointmentId} {
+        allow get: if isOwner(userId) && isValidId(appointmentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(appointmentId) &&
+                         incoming().keys().hasAll(['userId', 'businessId', 'clientName', 'phone', 'serviceType', 'service', 'appointmentDate', 'appointmentDay', 'timeSlot', 'totalAmount', 'extraAmount', 'extraItemsSummary', 'paidAmount', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'businessId', 'clientName', 'phone', 'serviceType', 'service', 'appointmentDate', 'appointmentDay', 'timeSlot', 'totalAmount', 'extraAmount', 'extraItemsSummary', 'paidAmount', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidParlourAppointment(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(appointmentId) &&
+                         isValidParlourAppointment(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().businessId == existing().businessId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['clientName', 'phone', 'serviceType', 'service', 'appointmentDate', 'appointmentDay', 'timeSlot', 'totalAmount', 'extraAmount', 'extraItemsSummary', 'paidAmount', 'status', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(appointmentId);
+      }
+
+      // --- Beauty Parlour Students Subcollection ---
+      match /parlour_students/{studentId} {
+        allow get: if isOwner(userId) && isValidId(studentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(studentId) &&
+                         incoming().keys().hasAll(['userId', 'businessId', 'studentName', 'phone', 'courseType', 'course', 'enrollmentDate', 'totalFee', 'extraAmount', 'extraItemsSummary', 'paidAmount', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'businessId', 'studentName', 'phone', 'courseType', 'course', 'enrollmentDate', 'totalFee', 'extraAmount', 'extraItemsSummary', 'paidAmount', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidParlourStudent(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(studentId) &&
+                         isValidParlourStudent(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().businessId == existing().businessId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['studentName', 'phone', 'courseType', 'course', 'enrollmentDate', 'totalFee', 'extraAmount', 'extraItemsSummary', 'paidAmount', 'status', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(studentId);
+      }
+    }
+  }
+}

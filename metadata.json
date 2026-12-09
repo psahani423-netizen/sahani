@@ -1,0 +1,6 @@
+{
+  "name": "BizLedger",
+  "description": "Multi-business management and accounting app for Interior Contractors, Beauty Parlours, and custom shops with cloud backup, PIN protection, 2026-2035 analytics, and WhatsApp reminders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

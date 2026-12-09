@@ -1,0 +1,226 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user security profile storing mobile number, recovery email, and salted PBKDF2 PIN hash for device-loss recovery.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "phoneNumber": { "type": "string", "description": "Registered 10-15 digit mobile number." },
+        "recoveryEmail": { "type": "string", "description": "Recovery email for PIN reset verification." },
+        "pinSalt": { "type": "string", "description": "Random hex salt for PBKDF2 PIN hashing." },
+        "pinHash": { "type": "string", "description": "PBKDF2WithHmacSHA256 hex digest of PIN." },
+        "pinLength": { "type": "integer", "description": "PIN digit length (4 or 6)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "phoneNumber", "recoveryEmail", "pinSalt", "pinHash", "pinLength", "createdAt", "updatedAt"]
+    },
+    "Business": {
+      "title": "Business",
+      "description": "Isolated business workspace (Interior Contractor, Beauty Parlour, or Custom Shop).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["INTERIOR", "PARLOUR", "CUSTOM"] },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "tagline": { "type": "string" },
+        "preset": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "name", "type", "address", "phone", "email", "tagline", "preset", "createdAt", "updatedAt"]
+    },
+    "ClientRecord": {
+      "title": "ClientRecord",
+      "description": "Interior contractor or custom shop client project with work type, extra work, status, and payment balance.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "workType": { "type": "string" },
+        "workDescription": { "type": "string" },
+        "workDate": { "type": "string", "description": "ISO date YYYY-MM-DD." },
+        "totalAmount": { "type": "number" },
+        "extraAmount": { "type": "number" },
+        "extraItemsSummary": { "type": "string" },
+        "receivedAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["CONFIRMED", "HOLD", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "businessId", "name", "phone", "workType", "workDescription", "workDate", "totalAmount", "extraAmount", "extraItemsSummary", "receivedAmount", "status", "createdAt", "updatedAt"]
+    },
+    "VendorRecord": {
+      "title": "VendorRecord",
+      "description": "Contractor vendor or material supplier contact with work type specialty.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "specialty": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "businessId", "name", "phone", "specialty", "createdAt", "updatedAt"]
+    },
+    "VendorProject": {
+      "title": "VendorProject",
+      "description": "Client work assignment tracked under a specific vendor with work type and status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "vendorId": { "type": "string" },
+        "vendorName": { "type": "string" },
+        "vendorPhone": { "type": "string" },
+        "clientId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "workType": { "type": "string" },
+        "workNote": { "type": "string" },
+        "assignedDate": { "type": "string", "description": "ISO date YYYY-MM-DD." },
+        "assignedValue": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["CONFIRMED", "HOLD", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "businessId", "vendorId", "vendorName", "vendorPhone", "clientId", "clientName", "workType", "workNote", "assignedDate", "assignedValue", "paidAmount", "status", "createdAt", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Unified incoming and outgoing payment ledger entry across interior and parlour businesses.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "direction": { "type": "string", "enum": ["INCOMING", "OUTGOING"] },
+        "partyType": { "type": "string", "enum": ["CLIENT", "VENDOR", "BOOKING", "APPOINTMENT", "STUDENT", "STAFF", "EXPENSE"] },
+        "partyId": { "type": "string" },
+        "partyName": { "type": "string" },
+        "projectRef": { "type": "string" },
+        "paymentDate": { "type": "string", "description": "ISO date YYYY-MM-DD." },
+        "amount": { "type": "number" },
+        "paymentMode": { "type": "string", "enum": ["CASH", "UPI", "BANK"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "businessId", "direction", "partyType", "partyId", "partyName", "projectRef", "paymentDate", "amount", "paymentMode", "notes", "createdAt", "updatedAt"]
+    },
+    "ParlourBooking": {
+      "title": "ParlourBooking",
+      "description": "Beauty parlour client service booking with service type, extra services, status, and payment tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "phone": { "type": "string" },
+        "serviceType": { "type": "string" },
+        "service": { "type": "string" },
+        "bookingDate": { "type": "string", "description": "ISO date YYYY-MM-DD." },
+        "totalAmount": { "type": "number" },
+        "extraAmount": { "type": "number" },
+        "extraItemsSummary": { "type": "string" },
+        "paidAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["CONFIRMED", "HOLD", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "businessId", "clientName", "phone", "serviceType", "service", "bookingDate", "totalAmount", "extraAmount", "extraItemsSummary", "paidAmount", "status", "createdAt", "updatedAt"]
+    },
+    "ParlourAppointment": {
+      "title": "ParlourAppointment",
+      "description": "Beauty parlour scheduled appointment with day, date, time slot, service type, extra services, and status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "phone": { "type": "string" },
+        "serviceType": { "type": "string" },
+        "service": { "type": "string" },
+        "appointmentDate": { "type": "string", "description": "ISO date YYYY-MM-DD." },
+        "appointmentDay": { "type": "string" },
+        "timeSlot": { "type": "string" },
+        "totalAmount": { "type": "number" },
+        "extraAmount": { "type": "number" },
+        "extraItemsSummary": { "type": "string" },
+        "paidAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["CONFIRMED", "HOLD", "CANCELLED"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "businessId", "clientName", "phone", "serviceType", "service", "appointmentDate", "appointmentDay", "timeSlot", "totalAmount", "extraAmount", "extraItemsSummary", "paidAmount", "status", "notes", "createdAt", "updatedAt"]
+    },
+    "ParlourStudent": {
+      "title": "ParlourStudent",
+      "description": "Beauty training center student enrollment with course type, extra course fees, status, and balance tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "phone": { "type": "string" },
+        "courseType": { "type": "string" },
+        "course": { "type": "string" },
+        "enrollmentDate": { "type": "string", "description": "ISO date YYYY-MM-DD." },
+        "totalFee": { "type": "number" },
+        "extraAmount": { "type": "number" },
+        "extraItemsSummary": { "type": "string" },
+        "paidAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["CONFIRMED", "HOLD", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "businessId", "studentName", "phone", "courseType", "course", "enrollmentDate", "totalFee", "extraAmount", "extraItemsSummary", "paidAmount", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user's private security profile and hashed PIN."
+    },
+    "/users/{userId}/businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/Business" },
+      "description": "User's isolated multi-business workspaces."
+    },
+    "/users/{userId}/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/ClientRecord" },
+      "description": "Interior contractor and custom shop clients."
+    },
+    "/users/{userId}/vendors/{vendorId}": {
+      "schema": { "$ref": "#/entities/VendorRecord" },
+      "description": "Vendor directory for interior and custom businesses."
+    },
+    "/users/{userId}/vendor_projects/{projectId}": {
+      "schema": { "$ref": "#/entities/VendorProject" },
+      "description": "Individual client work assignments tracked under vendors."
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Unified incoming and outgoing payment ledger across businesses."
+    },
+    "/users/{userId}/parlour_bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/ParlourBooking" },
+      "description": "Beauty parlour client bookings."
+    },
+    "/users/{userId}/parlour_appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/ParlourAppointment" },
+      "description": "Beauty parlour scheduled appointments with day, date, and time slots."
+    },
+    "/users/{userId}/parlour_students/{studentId}": {
+      "schema": { "$ref": "#/entities/ParlourStudent" },
+      "description": "Beauty training center students and course fees."
+    }
+  }
+}
